@@ -1,8 +1,8 @@
-const CACHE_NAME = "einkaufszettel-shell-v100";
+const CACHE_NAME = "einkaufszettel-shell-v101";
 const APP_FILES = [
   "./app.html",
-  "./app.css?v=0.4.70",
-  "./app.js?v=0.4.70",
+  "./app.css?v=0.4.71",
+  "./app.js?v=0.4.71",
   "./manifest.json",
   "./icon.svg",
   "./icon-192.png",

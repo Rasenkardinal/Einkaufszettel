@@ -34,14 +34,14 @@ async function runTests() {
     script.replace(/initializeDesign\(\);\s*start\(\);\s*$/, "") + `
       database = test.database; entryId = "a"; busy = false;
       catalogs = {supermarket:{id:"supermarket", categories:[], products:[], product_aliases:{}}};
-      availableLists = [{entry_id:"a", name:"A"}, {entry_id:"b", name:"B"}];
+      availableLists = [{entry_id:"a", name:"A"}, {entry_id:"b", name:"B"}, {entry_id:"order", name:"Reihenfolge"}];
       const originalStoreRequest = storeRequest;
       let failWrites = false;
       storeRequest = (store, method, value) => failWrites && store === "operations" && method === "put"
         ? Promise.reject(new Error("Test: Speichern fehlgeschlagen"))
         : originalStoreRequest(store, method, value);
       return {
-        enqueue, saveList, loadSelectedList, selectList, initializeMode, setPlanningMode,
+        enqueue, saveList, loadSelectedList, selectList, initializeMode, setPlanningMode, applyCatalog,
         state: () => ({planningMode, consecutiveShoppingChecks, automaticShoppingThreshold}),
         failWrites: value => { failWrites = value; },
         persistedMode: () => localStorage.getItem(MODE_KEY),
@@ -177,6 +177,48 @@ async function runTests() {
     doc.querySelector("#end-shopping-confirm-button").click();
     await waitFor(() => api.state().planningMode);
     results.push("PASS Erfolgreicher Offline-Abschluss wechselt zurück; Fehler bleibt im Einkaufsmodus");
+
+    const produce = ["Datteln", "Essig", "Direktsaft", "Tomaten", "Gurke"];
+    const tea = ["Tee", "Kaffee"];
+    api.applyCatalog({
+      supermarkets: [],
+      categories: [{id:"produce", name:"Obst & Gemüse"}, {id:"tea", name:"Tchibo"}],
+      products: [produce, tea].flatMap((names, i) => names.map(name => ({
+        key:name.toLowerCase(), name, category_id:i === 0 ? "produce" : "tea",
+      }))),
+    });
+    await api.saveList({entry_id:"order", name:"Reihenfolge", items:[...produce, ...tea].map(uid => ({
+      ...item(uid), status:["Essig", "Tomaten", "Kaffee"].includes(uid) ? "completed" : "needs_action",
+    }))});
+    await api.selectList("order");
+    api.setPlanningMode(false);
+    const assertOrder = expected => {
+      const displayed = [...doc.querySelectorAll(".category-items")].map(list =>
+        [...list.querySelectorAll(".item")].map(row =>
+          (row.querySelector("input").checked ? "+" : "-") + row.querySelector(".item-name").dataset.uid
+        ).join(" ")
+      ).join(" / ");
+      assert(displayed === `${expected} / +Kaffee -Tee`, `Unexpected category order: ${displayed}`);
+    };
+    const toggle = async uid => {
+      doc.querySelector(`[aria-label="Erledigt: ${uid}"]`).click();
+      await api.pending();
+    };
+    assertOrder("+Essig +Tomaten -Datteln -Direktsaft -Gurke");
+    await toggle("Gurke");
+    assertOrder("+Essig +Tomaten +Gurke -Datteln -Direktsaft");
+    await toggle("Datteln");
+    assertOrder("+Essig +Tomaten +Gurke +Datteln -Direktsaft");
+    await toggle("Tomaten");
+    assertOrder("+Essig +Gurke +Datteln -Tomaten -Direktsaft");
+    await toggle("Gurke");
+    assertOrder("+Essig +Datteln -Gurke -Tomaten -Direktsaft");
+    await toggle("Tomaten");
+    await api.loadSelectedList();
+    assertOrder("+Essig +Datteln +Tomaten -Gurke -Direktsaft");
+    api.setPlanningMode(true);
+    assertOrder("+Essig +Datteln +Tomaten -Gurke -Direktsaft");
+    results.push("PASS Abhaken und Wiederöffnen sortieren nur innerhalb der Kategorie, auch nach erneutem Laden");
     document.querySelector("#results").textContent = results.join("\n");
   } finally {
     await api.pending().catch(() => {});

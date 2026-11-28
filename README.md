@@ -28,6 +28,8 @@ Der [Backup-Browsertest](tests/frontend/backup.html) prüft Upload/Download, Vor
 
 ### Einkaufs- und Planungsmodus
 
+Innerhalb jeder Kategorie stehen abgehakte Artikel über den offenen. Beim Abhaken rückt der Artikel direkt unter die bereits abgehakten; beim Wiederöffnen steht er als Erster bei den offenen. Die Reihenfolge der Kategorien bleibt unverändert.
+
 Nach erfolgreichem **Einkauf beenden** wechselt die App automatisch in den Planungsmodus. Abgehakte Artikel werden wie bisher entfernt, offene bleiben erhalten. Offline genügt die dauerhaft gespeicherte lokale Vormerkung; der HA-Abgleich folgt später. Schlägt das lokale Speichern fehl, bleibt der Einkaufsmodus aktiv und der Fehler wird angezeigt.
 
 Unter **Einstellungen → Synchronisation → Listen verwalten** lässt sich je Liste **Automatischer Einkaufsmodus:** aktivieren. Direkt hinter der Überschrift steht die aufklappbare Info im App-Design; darunter stehen **Nach Abhakungen in Folge:** und das rechtsbündige Zahlenfeld in einer Zeile. Schalter aus bzw. **0** deaktiviert nur den automatischen Wechsel zum Einkauf (Standard für bestehende und neue Listen). Beim Einschalten wird zunächst **3** vorgeschlagen; jede positive ganze Zahl bis 9007199254740991 ist einstellbar. **Übernehmen** speichert die Einstellung für alle Nutzer und Geräte; sie ist nach dem nächsten Abgleich auch offline verfügbar.

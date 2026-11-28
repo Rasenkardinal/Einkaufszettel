@@ -2627,6 +2627,12 @@ async function readQueue(listId = entryId) {
   });
 }
 
+function shoppingOrder(item) {
+  const order = Number(item.metadata?.shopping_order ?? 0);
+  // Completed items append after the original order; reopened items prepend before it.
+  return Number.isSafeInteger(order) && (item.status === "completed" ? order > 0 : order < 0) ? order : 0;
+}
+
 async function enqueue(operation, listId = entryId) {
   if (!listId) throw new Error("Bitte wähle zuerst eine Einkaufsliste aus.");
   const completion = operation.type === "update_item" && operation.status === "completed" &&
@@ -2648,13 +2654,23 @@ async function enqueue(operation, listId = entryId) {
     restore_id: currentRestoreId,
   };
   await withLocalState(async () => {
+    const item = entryId === listId && !deletedUids.has(queued.uid)
+      ? currentItems.find(item => item.uid === queued.uid) : undefined;
+    const statusChanged = item && queued.type === "update_item" &&
+      queued.status !== undefined && queued.status !== item.status;
+    if (statusChanged) {
+      const direction = queued.status === "completed" ? 1 : -1;
+      const last = currentItems.reduce((max, candidate) =>
+        Math.max(max, direction * shoppingOrder(candidate)), 0);
+      queued.metadata = { ...queued.metadata, shopping_order: String(direction * (last + 1)) };
+    }
     await storeRequest("operations", "put", queued);
     if (entryId === listId) {
-      const wasOpen = currentItems.some(item => item.uid === operation.uid &&
-        item.status === "needs_action" && !deletedUids.has(item.uid));
       pendingOperations.push(queued);
       applyLocalOperation(queued);
-      if (completion && wasOpen) recordShoppingCheck(listId, generation);
+      if (completion && statusChanged && item.status === "needs_action") {
+        recordShoppingCheck(listId, generation);
+      }
       cacheCatalog();
       render();
       updateConnection("pending");
@@ -3304,7 +3320,10 @@ function render() {
     elements.items.append(group);
     groupLists.set(category.id, list);
   }
-  for (const item of currentItems) {
+  const orderedItems = [...currentItems].sort((a, b) =>
+    Number(b.status === "completed") - Number(a.status === "completed") ||
+    shoppingOrder(a) - shoppingOrder(b));
+  for (const item of orderedItems) {
     const row = document.createElement("li");
     row.className = `item${item.status === "completed" ? " completed" : ""}`;
     const main = document.createElement("div");
